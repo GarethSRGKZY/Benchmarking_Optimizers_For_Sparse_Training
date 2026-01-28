@@ -150,3 +150,46 @@ class VGG16(nn.Module):
 
 def VGG16(num_classes=10):
     return VGG('VGG16', num_classes=num_classes)
+
+#Get Models
+def get_model(arch, num_classes=10):
+    models = {
+        'resnet18': ResNet18,
+        'resnet50': ResNet50,
+        'vgg16': VGG16,
+        'vgg19': VGG19,
+    }
+    
+    if arch not in models:
+        raise ValueError(f"Unknown architecture: {arch}. Available: {list(models.keys())}")
+    
+    return models[arch](num_classes=num_classes)
+
+def count_parameters(model):
+    total = sum(p.numel() for p in model.parameters())
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    return total, trainable
+
+
+def get_model_info(model):
+    total, trainable = count_parameters(model)
+    
+    conv_params = 0
+    linear_params = 0
+    bn_params = 0
+    
+    for name, module in model.named_modules():
+        if isinstance(module, nn.Conv2d):
+            conv_params += sum(p.numel() for p in module.parameters())
+        elif isinstance(module, nn.Linear):
+            linear_params += sum(p.numel() for p in module.parameters())
+        elif isinstance(module, nn.BatchNorm2d):
+            bn_params += sum(p.numel() for p in module.parameters())
+    
+    return {
+        'total_params': total,
+        'trainable_params': trainable,
+        'conv_params': conv_params,
+        'linear_params': linear_params,
+        'bn_params': bn_params,
+    }
