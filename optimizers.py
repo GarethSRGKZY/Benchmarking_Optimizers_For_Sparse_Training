@@ -1,9 +1,8 @@
 #pytorch optimizer imports (no Lion preset)
 import math
 import torch
+from lion_pytorch import Lion
 from torch.optim import Optimizer
-
-#Lion Optimizer
 
 #Optimizers for experiment
 def get_optimizer(model, optimizer_name, lr, weight_decay = 5e-4,
@@ -24,6 +23,9 @@ def get_optimizer(model, optimizer_name, lr, weight_decay = 5e-4,
     
     elif optimizer_name == 'rmsprop':
         return torch.optim.RMSprop(params, lr=lr, momentum=momentum, weight_decay=weight_decay)
+
+    elif optimizer_name == 'lion':
+        return Lion(params, lr=lr, betas=(beta1, beta2), weight_decay=weight_decay)
     
     else:
         raise ValueError(f"Unknown optimizer: {optimizer_name}")
@@ -83,8 +85,8 @@ DEFAULT_LRS = {
     'adam': 0.001,
     'adamw': 0.001,
     'rmsprop': 0.01,
+    'lion': 0.0001
 }
-
 
 def get_default_lr(optimizer_name):
     return DEFAULT_LRS.get(optimizer_name, 0.01)
