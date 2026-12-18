@@ -1,0 +1,115 @@
+======================================================================
+SPARSE NEURAL NETWORK TRAINING BENCHMARK REPORT
+======================================================================
+
+
+Overall Statistics:
+--------------------------------------------------
+       accuracy   f1_score  flops_reduction  effective_reduction
+count  51.00000  51.000000        51.000000            51.000000
+mean   89.88098   0.898425         0.591179             0.320453
+std     6.25353   0.063187         0.390477             0.327228
+min    69.86000   0.694350         0.000000             0.000000
+25%    85.92000   0.858938         0.000000             0.000000
+50%    92.39000   0.923822         0.750000             0.229272
+75%    94.10500   0.940957         0.900006             0.588733
+max    95.31000   0.953026         0.900006             0.898328
+
+
+By Optimizer:
+--------------------------------------------------
+               accuracy  f1_score
+optimizer                        
+adam          90.790833  0.907832
+lion          92.244444  0.922298
+rmsprop       80.190000  0.800588
+sgd           94.102222  0.940892
+sgd_momentum  95.004444  0.949990
+
+
+By Sparsity:
+--------------------------------------------------
+           accuracy  f1_score
+sparsity                     
+0.00      91.677333  0.916547
+0.75      91.204667  0.911817
+0.90      87.652381  0.875915
+
+
+By Architecture:
+--------------------------------------------------
+              accuracy  f1_score
+architecture                    
+resnet50      89.88098  0.898425
+
+
+======================================================================
+LATEX TABLES
+======================================================================
+
+Table 1: Optimizer Comparison
+\begin{table}[h]
+\centering
+\caption{Optimizer Comparison for Sparse Training}
+\begin{tabular}{lccc}
+\hline
+Optimizer & Accuracy (\%) & F1 Score & FLOPs \\ \hline
+adam & 90.79 $\pm$ 2.82 & 0.9078 $\pm$ 0.0283 & 0.94G \\
+lion & 92.24 $\pm$ 0.64 & 0.9223 $\pm$ 0.0064 & 1.17G \\
+rmsprop & 80.19 $\pm$ 5.03 & 0.8006 $\pm$ 0.0514 & 0.94G \\
+sgd & 94.10 $\pm$ 0.43 & 0.9409 $\pm$ 0.0043 & 1.17G \\
+sgd_momentum & 95.00 $\pm$ 0.25 & 0.9500 $\pm$ 0.0026 & 1.17G \\
+\hline
+\end{tabular}
+\end{table}
+
+Table 2: Sparsity Comparison
+\begin{table}[h]
+\centering
+\caption{Performance at Different Sparsity Levels}
+\begin{tabular}{lcc}
+\hline
+Sparsity Level & Accuracy (\%) & F1 Score \\ \hline
+0\% & 91.68 $\pm$ 4.38 & 0.9165 $\pm$ 0.0440 \\
+75\% & 91.20 $\pm$ 4.80 & 0.9118 $\pm$ 0.0482 \\
+90\% & 87.65 $\pm$ 7.70 & 0.8759 $\pm$ 0.0780 \\
+\hline
+\end{tabular}
+\end{table}
+
+
+======================================================================
+STABILITY ANALYSIS
+======================================================================
+
+Stability Metrics by Optimizer:
+--------------------------------------------------
+   optimizer  mean_acc  std_acc  mean_smoothness  max_drop  recovery_epochs  pruning_phase_std  finetune_phase_std
+        adam 90.790833 2.700301         0.906918 -3.269167                7           7.270856            3.167586
+        lion 92.244444 0.600224         0.290035 -0.250000                6           0.350927            0.510836
+     rmsprop 80.190000 4.819767         2.229596 -8.839167                2          19.386861           13.329948
+         sgd 94.102222 0.408542         0.477603 -1.275556                4           0.774528            0.448615
+sgd_momentum 95.004444 0.239959         0.886261 -3.636667                3           1.949777            0.370304
+
+Metric definitions:
+  mean_smoothness  – avg |epoch-to-epoch Δacc|; lower = smoother
+  max_drop         – worst single-epoch accuracy decrease
+  recovery_epochs  – epochs to recover from worst drop
+  pruning_phase_std – cross-seed std during pruning (first 75%)
+  finetune_phase_std – cross-seed std post-pruning (last 25%)
+
+Table 3: Stability Comparison (LaTeX)
+\begin{table}[h]
+\centering
+\caption{Optimizer Stability During Sparse Training}
+\begin{tabular}{lcccccc}
+\hline
+Optimizer & Acc (\%) & $\sigma_{\text{acc}}$ & Smoothness & Max Drop & Recovery & Prune $\sigma$ \\ \hline
+adam & 90.79 & 2.70 & 0.907 & -3.27 & 7 & 7.271 \\
+lion & 92.24 & 0.60 & 0.290 & -0.25 & 6 & 0.351 \\
+rmsprop & 80.19 & 4.82 & 2.230 & -8.84 & 2 & 19.387 \\
+sgd & 94.10 & 0.41 & 0.478 & -1.28 & 4 & 0.775 \\
+sgd_momentum & 95.00 & 0.24 & 0.886 & -3.64 & 3 & 1.950 \\
+\hline
+\end{tabular}
+\end{table}

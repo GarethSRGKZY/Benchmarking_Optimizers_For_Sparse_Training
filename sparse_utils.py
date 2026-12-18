@@ -6,7 +6,7 @@ from typing import Dict, List, Tuple, Optional
 
 # Manage Sparse Mask for NN layers
 class SparseMask:
-    def __init__(self, model: nn.Module, density: float = 1.0, sparse_init: str = 'erk'):
+    def __init__(self, model, density=1.0, sparse_init='erk'):
         """
         Args:
             model: Neural network model
@@ -26,21 +26,23 @@ class SparseMask:
         
         # Initialize masks based on density
         if density < 1.0:
-            self._init_masks()
+            self.init_masks()
     
-    def _init_masks(self):
+    def init_masks(self):
         """Initialize masks based on sparse_init method"""
         if self.sparse_init == 'uniform':
-            self._uniform_init()
+            self.uniform_init()
         elif self.sparse_init == 'erk':
-            self._erk_init()
+            self.erk_init()
         elif self.sparse_init == 'random':
-            self._random_init()
+            self.random_init()
         else:
             raise ValueError(f"Unknown sparse_init: {self.sparse_init}")
     
-    def _uniform_init(self):
-        """Uniform sparsity across all layers"""
+    def uniform_init(self):
+        """
+        Uniform sparsity across all layers
+        """
         for name, module in self.model.named_modules():
             if name in self.names:
                 mask = self.masks[name]
@@ -52,11 +54,7 @@ class SparseMask:
                 indices = torch.randperm(num_params)[:num_params - num_keep]
                 flat_mask[indices] = 0
     
-    def _erk_init(self):
-        """
-        Erdos-Renyi-Kernel (ERK) initialization
-        Distributes sparsity based on layer dimensions
-        """
+    def erk_init(self):
         total_params = 0
         layer_params = {}
         
@@ -72,7 +70,7 @@ class SparseMask:
                 if isinstance(module, nn.Conv2d):
                     fan_in = module.in_channels * module.kernel_size[0] * module.kernel_size[1]
                     fan_out = module.out_channels
-                    erk_ratios[name] = (fan_in + fan_out) / fan_in
+                    erk_ratios[name] = (fan_in + fan_out) / (fan_in * fan_out)
                 else:
                     fan_in = module.in_features
                     fan_out = module.out_features
@@ -94,28 +92,23 @@ class SparseMask:
             indices = torch.randperm(num_params)[:num_keep]
             flat_mask[indices] = 1
     
-    def _random_init(self):
-        """Random initialization with target density"""
+    def random_init(self):
         for name in self.names:
             mask = self.masks[name]
             self.masks[name] = (torch.rand_like(mask) < self.density).float()
     
     def apply_masks(self):
-        """Apply masks to model weights"""
         for name, module in self.model.named_modules():
             if name in self.masks:
                 module.weight.data *= self.masks[name].to(module.weight.device)
     
-    def get_mask(self, name: str) -> torch.Tensor:
-        """Get mask for a specific layer"""
+    def get_mask(self, name):
         return self.masks.get(name)
     
-    def set_mask(self, name: str, mask: torch.Tensor):
-        """Set mask for a specific layer"""
+    def set_mask(self, name, mask):
         self.masks[name] = mask
     
-    def get_total_sparsity(self) -> float:
-        """Calculate total sparsity across all masked layers"""
+    def get_total_sparsity(self):
         total_zeros = 0
         total_params = 0
         
@@ -126,7 +119,7 @@ class SparseMask:
         
         return total_zeros / total_params if total_params > 0 else 0.0
     
-    def get_layer_sparsities(self) -> Dict[str, float]:
+    def get_layer_sparsities(self):
         """Get sparsity for each layer"""
         sparsities = {}
         for name in self.names:
@@ -136,17 +129,11 @@ class SparseMask:
 
 # GraNet Magnitude Pruning
 class GradualPruner:
-    def __init__(
-        self,
-        model: nn.Module,
-        sparse_mask: SparseMask,
-        init_density: float = 1.0,
-        final_density: float = 0.1,
-        prune_rate: float = 0.5,
-        begin_epoch: int = 0,
-        end_epoch: int = 100,
-        update_frequency: int = 100,
-        method: str = 'granet'  # 'granet', 'gmp', 'rigl'
+    def __init__(self, model, sparse_mask, init_density=1.0, final_density=0.1, prune_rate=0.5,
+        begin_epoch=0, 
+        end_epoch=100, #End Pruning at n epochs
+        update_frequency=100, 
+        method='granet' #Change sparse methods to either GraNet, GMP or RigL
     ):
         self.model = model
         self.sparse_mask = sparse_mask
@@ -181,18 +168,18 @@ class GradualPruner:
             return
         
         target_density = self.get_current_density(epoch)
-        
+
         if self.method == 'gmp':
-            self._prune_to_density(target_density)
+            self.prune_to_density(target_density)
         elif self.method == 'granet':
-            self._granet_update(target_density)
+            self.granet_update(target_density)
         elif self.method == 'rigl':
-            self._rigl_update(target_density)
+            self.rigl_update(target_density)
         
         self.current_density = target_density
         self.sparse_mask.apply_masks()
-    
-    def _prune_to_density(self, target_density: float):
+
+    def prune_to_density(self, target_density):
         """Simple magnitude-based pruning to target density"""
         for name, module in self.model.named_modules():
             if name in self.sparse_mask.names:
@@ -213,9 +200,8 @@ class GradualPruner:
                 
                 self.sparse_mask.masks[name] = new_mask.to(mask.device)
     
-    def _granet_update(self, target_density: float):
+    def granet_update(self, target_density):
         """
-        GraNet: Gradual pruning with neuroregeneration
         Prunes low-magnitude weights and regrows based on gradient magnitude
         """
         for name, module in self.model.named_modules():
@@ -233,7 +219,6 @@ class GradualPruner:
                     continue
                 
                 num_prune = int(current_nonzero * self.prune_rate)
-                num_prune = min(num_prune, current_nonzero - target_nonzero)
                 
                 if num_prune <= 0:
                     continue
@@ -256,18 +241,18 @@ class GradualPruner:
                     inactive_indices = torch.where(mask_flat == 0)[0]
                     inactive_grads = grad_flat[inactive_indices]
                     
-                    num_regrow = min(num_prune, len(inactive_indices))
+                    current_after_prune = current_nonzero - num_prune
+                    num_regrow = max(0, target_nonzero - current_after_prune)
+                    num_regrow = min(num_regrow, len(inactive_indices))
+                    
                     if num_regrow > 0:
                         _, regrow_indices = torch.topk(inactive_grads, num_regrow, largest=True)
                         indices_to_regrow = inactive_indices[regrow_indices]
                         mask_flat[indices_to_regrow] = 1
                 
                 self.sparse_mask.masks[name] = mask_flat.view(mask.shape)
-    
-    def _rigl_update(self, target_density: float):
-        """
-        RigL: Rigged Lottery update
-        """
+
+    def rigl_update(self, target_density):
         for name, module in self.model.named_modules():
             if name in self.sparse_mask.names:
                 weight = module.weight.data
@@ -298,71 +283,115 @@ class GradualPruner:
                 
                 self.sparse_mask.masks[name] = mask_flat.view(mask.shape)
 
+def spatial_positions(output_shape):
+    """how many times each filter is applied."""
+    batch, _, out_h, out_w = output_shape
+    return batch * out_h * out_w
 
-def calculate_flops(model: nn.Module, input_size: Tuple[int, ...] = (1, 3, 32, 32), 
-                    sparse_mask: Optional[SparseMask] = None) -> Dict[str, float]:
+def dense_flops(module, input_shape, output_shape):
+    """Dense FLOPs for a Conv2d or Linear layer."""
+    if isinstance(module, nn.Conv2d):
+        kernel_h, kernel_w = module.kernel_size
+        in_c_per_group = module.in_channels // module.groups
+        _, out_c, _, _ = output_shape
+        weight_ops = kernel_h * kernel_w * in_c_per_group * out_c
+        return weight_ops * spatial_positions(output_shape) * 2
+    else:
+        return module.in_features * module.out_features * input_shape[0] * 2
+
+def nonzero_flops(module, mask, input_shape, output_shape):
+    """Theoretical sparse FLOPs only non-zero weights cost anything."""
+    nonzero = mask.count_nonzero().item()
+    if isinstance(module, nn.Conv2d):
+        return nonzero * spatial_positions(output_shape) * 2
+    else:
+        return nonzero * input_shape[0] * 2
+
+def _count_active_weight_slots(mask, block_size):
     """
-    Calculate FLOPs for the model
-    If sparse_mask is provided, calculate sparse FLOPs
+    How many weight slots cost FLOPs under block-sparse execution.
     """
-    total_flops = 0
-    sparse_flops = 0
-    
-    def conv_flops(module, input_shape, output_shape):
-        batch, in_c, in_h, in_w = input_shape
-        batch, out_c, out_h, out_w = output_shape
-        kernel_ops = module.kernel_size[0] * module.kernel_size[1] * (module.in_channels // module.groups)
-        flops = kernel_ops * out_c * out_h * out_w * batch
-        return flops * 2  # multiply-add
-    
-    def linear_flops(module, input_shape, output_shape):
-        batch = input_shape[0]
-        flops = module.in_features * module.out_features * batch
-        return flops * 2  # multiply-add
-    
+    flat = mask.reshape(-1)
+    num_weights = flat.numel()
+ 
+    remainder = num_weights % block_size
+    if remainder != 0:
+        flat = torch.cat([flat, torch.ones(block_size - remainder, device=flat.device)])
+ 
+    blocks = flat.reshape(-1, block_size)
+    dense_blocks = (blocks.sum(dim=1) > 0).sum().item()
+ 
+    return min(dense_blocks * block_size, num_weights)
+
+def block_sparse_flops(module, mask, input_shape, output_shape, block_size=16):
+    """Practical FLOPs estimate. Only fully-zero blocks are skipped."""
+    active_slots = _count_active_weight_slots(mask, block_size)
+    if isinstance(module, nn.Conv2d):
+        return active_slots * spatial_positions(output_shape) * 2
+    else:
+        return active_slots * input_shape[0] * 2
+
+def layer_flops(module, mask, input_shape, output_shape, block_size=16):
+    """
+    Compute all three FLOPs estimates for a single layer.
+    """
+    dense = dense_flops(module, input_shape, output_shape)
+ 
+    if mask is not None:
+        device_mask = mask.to(module.weight.device)
+        theoretical = nonzero_flops(module, device_mask, input_shape, output_shape)
+        block = block_sparse_flops(module, device_mask, input_shape, output_shape, block_size)
+    else:
+        theoretical = dense
+        block = dense
+    return {'dense': dense, 'sparse_theoretical': theoretical, 'sparse_block': block}
+
+def calculate_flops(model, input_size=(1, 3, 32, 32), sparse_mask=None, block_size=16):
+    """
+    Returns results of:
+        total_flops: dense FLOPs (no sparsity at all)
+        sparse_flops: theoretical sparse FLOPs
+        block_sparse_flops: only fully-zero blocks are skipped
+        flops_reduction: theoretical FLOPs reduction
+        effective_reduction: block-sparse FLOPs reduction
+        layer_flops: per-layer breakdown
+    """
+    per_layer: Dict[str, Dict[str, int]] = {}
     hooks = []
-    layer_flops = {}
-    
-    def hook_fn(name, sparsity=0.0):
-        def hook(module, input, output):
-            nonlocal total_flops, sparse_flops
-            
-            if isinstance(module, nn.Conv2d):
-                flops = conv_flops(module, input[0].shape, output.shape)
-            elif isinstance(module, nn.Linear):
-                flops = linear_flops(module, input[0].shape, output.shape)
-            else:
+
+    def make_hook(name, mask):
+        def hook(module, inputs, output):
+            if not isinstance(module, (nn.Conv2d, nn.Linear)):
                 return
-            
-            total_flops += flops
-            sparse_flops += flops * (1 - sparsity)
-            layer_flops[name] = {'dense': flops, 'sparse': flops * (1 - sparsity)}
+            per_layer[name] = layer_flops(
+                module, mask, inputs[0].shape, output.shape, block_size
+            )
         return hook
-    
-    # Register hooks
+
     for name, module in model.named_modules():
         if isinstance(module, (nn.Conv2d, nn.Linear)):
-            sparsity = 0.0
-            if sparse_mask and name in sparse_mask.masks:
-                mask = sparse_mask.masks[name]
-                sparsity = (mask == 0).sum().item() / mask.numel()
-            hooks.append(module.register_forward_hook(hook_fn(name, sparsity)))
-    
-    # Forward pass
+            mask = sparse_mask.masks.get(name) if sparse_mask else None
+            hooks.append(module.register_forward_hook(make_hook(name, mask)))
+
     device = next(model.parameters()).device
-    dummy_input = torch.randn(*input_size).to(device)
     model.eval()
     with torch.no_grad():
-        model(dummy_input)
+        model(torch.randn(*input_size, device=device))
     model.train()
-    
-    # Remove hooks
-    for hook in hooks:
-        hook.remove()
-    
+ 
+    for h in hooks:
+        h.remove()
+
+    total_flops = sum(v['dense'] for v in per_layer.values())
+    sparse_flops = sum(v['sparse_theoretical'] for v in per_layer.values())
+    block_sparse_flops = sum(v['sparse_block'] for v in per_layer.values())
+
     return {
         'total_flops': total_flops,
         'sparse_flops': sparse_flops,
-        'flops_reduction': 1 - (sparse_flops / total_flops) if total_flops > 0 else 0,
-        'layer_flops': layer_flops
+        'block_sparse_flops': block_sparse_flops,
+        'flops_reduction': 1 - sparse_flops / total_flops if total_flops else 0,
+        'effective_reduction': 1 - block_sparse_flops / total_flops if total_flops else 0,
+        'block_size': block_size,
+        'layer_flops': per_layer,
     }

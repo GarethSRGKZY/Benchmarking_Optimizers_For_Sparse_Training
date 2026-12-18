@@ -9,7 +9,6 @@ from tqdm import tqdm
 
 from sparse_utils import SparseMask, GradualPruner, calculate_flops
 
-
 class AverageMeter:
     def __init__(self):
         self.reset()
@@ -25,7 +24,6 @@ class AverageMeter:
         self.sum += val * n
         self.count += n
         self.avg = self.sum / self.count
-
 
 def accuracy(output, target, topk=(1,)):
     """Computes the accuracy over the k top predictions"""
@@ -43,24 +41,8 @@ def accuracy(output, target, topk=(1,)):
             res.append(correct_k.mul_(100.0 / batch_size).item())
         return res
 
-
-def train_epoch(
-    model: nn.Module,
-    train_loader,
-    criterion: nn.Module,
-    optimizer,
-    sparse_mask: Optional[SparseMask] = None,
-    pruner: Optional[GradualPruner] = None,
-    epoch: int = 0,
-    device: str = 'cuda',
-    print_freq: int = 50
-) -> Dict[str, float]:
-    """
-    Train for one epoch
-    
-    Returns:
-        Dictionary with training metrics
-    """
+def train_epoch(model, train_loader, criterion, optimizer, sparse_mask=None, pruner=None, epoch=0, device='cuda', print_freq=50):
+    """Train for one epoch"""
     model.train()
     
     losses = AverageMeter()
@@ -78,26 +60,21 @@ def train_epoch(
         images = images.to(device)
         targets = targets.to(device)
         
-        # Forward pass
         outputs = model(images)
         loss = criterion(outputs, targets)
         
-        # Measure accuracy
         acc1, acc5 = accuracy(outputs, targets, topk=(1, 5))
         losses.update(loss.item(), images.size(0))
         top1.update(acc1, images.size(0))
         top5.update(acc5, images.size(0))
         
-        # Store predictions for F1 calculation
         _, predicted = outputs.max(1)
         all_preds.extend(predicted.cpu().numpy())
         all_targets.extend(targets.cpu().numpy())
         
-        # Backward pass
         optimizer.zero_grad()
         loss.backward()
         
-        # Apply mask to gradients if using sparse training
         if sparse_mask is not None:
             for name, module in model.named_modules():
                 if name in sparse_mask.masks and hasattr(module, 'weight') and module.weight.grad is not None:
@@ -105,15 +82,12 @@ def train_epoch(
         
         optimizer.step()
         
-        # Apply sparse mask to weights
         if sparse_mask is not None:
             sparse_mask.apply_masks()
         
-        # Pruning step
         if pruner is not None:
             pruner.step(epoch, i)
         
-        # Measure elapsed time
         batch_time.update(time.time() - end)
         end = time.time()
         
@@ -122,7 +96,6 @@ def train_epoch(
             'acc': f'{top1.avg:.2f}%'
         })
     
-    # Calculate F1 score
     f1 = f1_score(all_targets, all_preds, average='macro')
     
     return {
@@ -133,19 +106,8 @@ def train_epoch(
         'batch_time': batch_time.avg
     }
 
-
-def evaluate(
-    model: nn.Module,
-    test_loader,
-    criterion: nn.Module,
-    device: str = 'cuda'
-) -> Dict[str, float]:
-    """
-    Evaluate model on test set
-    
-    Returns:
-        Dictionary with evaluation metrics
-    """
+def evaluate(model, test_loader, criterion, device = 'cuda'):
+    """Evaluate model on test set"""
     model.eval()
     
     losses = AverageMeter()
@@ -181,26 +143,9 @@ def evaluate(
         'f1_score': f1
     }
 
-
-def train_model(
-    model: nn.Module,
-    train_loader,
-    test_loader,
-    optimizer,
-    scheduler,
-    epochs: int,
-    device: str = 'cuda',
-    sparse_mask: Optional[SparseMask] = None,
-    pruner: Optional[GradualPruner] = None,
-    print_freq: int = 50,
-    save_path: Optional[str] = None
-) -> Dict:
-    """
-    Full training loop
-    
-    Returns:
-        Dictionary with training history and final metrics
-    """
+def train_model(model, train_loader, test_loader, optimizer, scheduler, epochs, device='cuda', 
+    sparse_mask=None, pruner=None, print_freq=50, save_path=None):
+    """Full training loop"""
     criterion = nn.CrossEntropyLoss()
     
     history = {
@@ -217,17 +162,14 @@ def train_model(
     best_acc = 0.0
     
     for epoch in range(epochs):
-        # Get current learning rate
         current_lr = optimizer.param_groups[0]['lr']
         
-        # Train
         train_metrics = train_epoch(
             model, train_loader, criterion, optimizer,
             sparse_mask=sparse_mask, pruner=pruner,
             epoch=epoch, device=device, print_freq=print_freq
         )
         
-        # Evaluate
         test_metrics = evaluate(model, test_loader, criterion, device)
         
         # Update scheduler
@@ -282,9 +224,7 @@ def train_model(
         'flops': flops_info
     }
 
-
-def count_nonzero_params(model: nn.Module) -> Tuple[int, int]:
-    """Count total and non-zero parameters"""
+def count_nonzero_params(model):
     total = 0
     nonzero = 0
     

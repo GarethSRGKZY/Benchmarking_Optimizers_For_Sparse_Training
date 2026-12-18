@@ -1,37 +1,26 @@
-#pytorch optimizer imports (no Lion preset)
 import math
 import torch
 from lion_pytorch import Lion
 from torch.optim import Optimizer
 
 #Optimizers for experiment
-def get_optimizer(model, optimizer_name, lr, weight_decay = 5e-4,
-                  momentum = 0.9, beta1 = 0.9, beta2 = 0.999):
+def get_optimizer(model, optimizer_name, lr, weight_decay=5e-4, momentum=0.9, beta1=0.9, beta2=0.999):
     params = model.parameters()
-    
     if optimizer_name == 'sgd':
         return torch.optim.SGD(params, lr=lr, weight_decay=weight_decay)
-    
     elif optimizer_name == 'sgd_momentum':
         return torch.optim.SGD(params, lr=lr, momentum=momentum, weight_decay=weight_decay)
-    
     elif optimizer_name == 'adam':
         return torch.optim.Adam(params, lr=lr, betas=(beta1, beta2), weight_decay=weight_decay)
-    
-    elif optimizer_name == 'adamw':
-        return torch.optim.AdamW(params, lr=lr, betas=(beta1, beta2), weight_decay=weight_decay)
-    
     elif optimizer_name == 'rmsprop':
         return torch.optim.RMSprop(params, lr=lr, momentum=momentum, weight_decay=weight_decay)
-
     elif optimizer_name == 'lion':
         return Lion(params, lr=lr, betas=(beta1, beta2), weight_decay=weight_decay)
-    
     else:
         raise ValueError(f"Unknown optimizer: {optimizer_name}")
 
-def get_scheduler(optimizer, scheduler_name, epochs, warmup_epochs = 5,
-                  milestones = None, gamma = 0.1):
+#For changing learning rate mid training, preventing early divergence
+def get_scheduler(optimizer, scheduler_name, epochs, warmup_epochs=5, milestones=None, gamma=0.1):
     if scheduler_name == 'cosine':
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, T_max=epochs - warmup_epochs, eta_min=0
@@ -51,9 +40,8 @@ def get_scheduler(optimizer, scheduler_name, epochs, warmup_epochs = 5,
     
     return scheduler
 
-
 class WarmupScheduler:
-    def __init__(self, optimizer, scheduler, warmup_epochs: int, warmup_lr: float = 0.0):
+    def __init__(self, optimizer, scheduler, warmup_epochs, warmup_lr=0.0):
         self.optimizer = optimizer
         self.scheduler = scheduler
         self.warmup_epochs = warmup_epochs
@@ -61,7 +49,7 @@ class WarmupScheduler:
         self.base_lrs = [group['lr'] for group in optimizer.param_groups]
         self.current_epoch = 0
     
-    def step(self, epoch: Optional[int] = None):
+    def step(self, epoch=None):
         if epoch is not None:
             self.current_epoch = epoch
         else:
@@ -77,14 +65,12 @@ class WarmupScheduler:
     def get_last_lr(self):
         return [group['lr'] for group in self.optimizer.param_groups]
 
-
-# Default learning rates for each optimizer
+# Optimal or default learning rates for each optimizer
 DEFAULT_LRS = {
     'sgd': 0.1,
     'sgd_momentum': 0.1,
-    'adam': 0.001,
-    'adamw': 0.001,
-    'rmsprop': 0.01,
+    'adam': 0.0003,
+    'rmsprop': 0.001,
     'lion': 0.0001
 }
 

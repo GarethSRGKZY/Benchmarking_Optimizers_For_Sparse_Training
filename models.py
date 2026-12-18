@@ -1,9 +1,8 @@
-#Model architectures for CIFAR datasets (32x32)
 import torch
 import torch.nn as nn
 import torch.nn.functional as F 
 
-#ResNet (modified for smaller kernel size)
+#ResNet
 class Bottleneck(nn.Module):
     expansion = 4
 
@@ -33,11 +32,10 @@ class Bottleneck(nn.Module):
 
 
 class ResNet(nn.Module):
+    """resnet block"""
     def __init__(self, block, num_blocks, num_classes=10):
         super(ResNet, self).__init__()
         self.in_planes = 64
-
-        # CIFAR uses 3x3 conv instead of 7x7
         self.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, bias=False)
         self.bn1 = nn.BatchNorm2d(64)
         self.layer1 = self._make_layer(block, 64, num_blocks[0], stride=1)
@@ -70,9 +68,9 @@ def ResNet50(num_classes=10):
     return ResNet(Bottleneck, [3, 4, 6, 3], num_classes=num_classes)
 
 #VGG16
-class VGG16(nn.Module):
+class VGG(nn.Module):
     def __init__(self, num_classes=10):
-        super(VGG16, self).__init__()
+        super(VGG, self).__init__()
         
         self.features = nn.Sequential(
             # Block 1
@@ -149,15 +147,12 @@ class VGG16(nn.Module):
         return out
 
 def VGG16(num_classes=10):
-    return VGG('VGG16', num_classes=num_classes)
+    return VGG(num_classes=num_classes)
 
-#Get Models
 def get_model(arch, num_classes=10):
     models = {
-        'resnet18': ResNet18,
         'resnet50': ResNet50,
         'vgg16': VGG16,
-        'vgg19': VGG19,
     }
     
     if arch not in models:
@@ -169,7 +164,6 @@ def count_parameters(model):
     total = sum(p.numel() for p in model.parameters())
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     return total, trainable
-
 
 def get_model_info(model):
     total, trainable = count_parameters(model)

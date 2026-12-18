@@ -1,0 +1,105 @@
+======================================================================
+SPARSE NEURAL NETWORK TRAINING BENCHMARK REPORT
+======================================================================
+
+
+Overall Statistics:
+--------------------------------------------------
+        accuracy   f1_score  flops_reduction  effective_reduction
+count  18.000000  18.000000        18.000000            18.000000
+mean   94.907222   0.949017         0.650003             0.270078
+std     0.308732   0.003103         0.333434             0.212143
+min    94.330000   0.943251         0.000000             0.000000
+25%    94.750000   0.947377         0.500000             0.086089
+50%    94.940000   0.949369         0.775004             0.245138
+75%    95.175000   0.951706         0.900006             0.434083
+max    95.340000   0.953412         0.950005             0.618037
+
+
+By Optimizer:
+--------------------------------------------------
+               accuracy  f1_score
+optimizer                        
+sgd_momentum  94.907222  0.949017
+
+
+By Sparsity:
+--------------------------------------------------
+           accuracy  f1_score
+sparsity                     
+0.00      95.116667  0.951100
+0.50      95.050000  0.950465
+0.75      95.106667  0.951003
+0.80      94.970000  0.949634
+0.90      94.790000  0.947869
+0.95      94.410000  0.944032
+
+
+By Architecture:
+--------------------------------------------------
+               accuracy  f1_score
+architecture                     
+resnet50      94.907222  0.949017
+
+
+======================================================================
+LATEX TABLES
+======================================================================
+
+Table 1: Optimizer Comparison
+\begin{table}[h]
+\centering
+\caption{Optimizer Comparison for Sparse Training}
+\begin{tabular}{lccc}
+\hline
+Optimizer & Accuracy (\%) & F1 Score & FLOPs \\ \hline
+sgd_momentum & 94.91 $\pm$ 0.31 & 0.9490 $\pm$ 0.0031 & 0.91G \\
+\hline
+\end{tabular}
+\end{table}
+
+Table 2: Sparsity Comparison
+\begin{table}[h]
+\centering
+\caption{Performance at Different Sparsity Levels}
+\begin{tabular}{lcc}
+\hline
+Sparsity Level & Accuracy (\%) & F1 Score \\ \hline
+0\% & 95.12 $\pm$ 0.11 & 0.9511 $\pm$ 0.0012 \\
+50\% & 95.05 $\pm$ 0.26 & 0.9505 $\pm$ 0.0027 \\
+75\% & 95.11 $\pm$ 0.29 & 0.9510 $\pm$ 0.0029 \\
+80\% & 94.97 $\pm$ 0.17 & 0.9496 $\pm$ 0.0016 \\
+90\% & 94.79 $\pm$ 0.25 & 0.9479 $\pm$ 0.0025 \\
+95\% & 94.41 $\pm$ 0.07 & 0.9440 $\pm$ 0.0007 \\
+\hline
+\end{tabular}
+\end{table}
+
+
+======================================================================
+STABILITY ANALYSIS
+======================================================================
+
+Stability Metrics by Optimizer:
+--------------------------------------------------
+   optimizer  mean_acc  std_acc  mean_smoothness  max_drop  recovery_epochs  pruning_phase_std  finetune_phase_std
+sgd_momentum 94.907222 0.300033         0.894909 -2.853889                3           2.075047             0.41126
+
+Metric definitions:
+  mean_smoothness  – avg |epoch-to-epoch Δacc|; lower = smoother
+  max_drop         – worst single-epoch accuracy decrease
+  recovery_epochs  – epochs to recover from worst drop
+  pruning_phase_std – cross-seed std during pruning (first 75%)
+  finetune_phase_std – cross-seed std post-pruning (last 25%)
+
+Table 3: Stability Comparison (LaTeX)
+\begin{table}[h]
+\centering
+\caption{Optimizer Stability During Sparse Training}
+\begin{tabular}{lcccccc}
+\hline
+Optimizer & Acc (\%) & $\sigma_{\text{acc}}$ & Smoothness & Max Drop & Recovery & Prune $\sigma$ \\ \hline
+sgd_momentum & 94.91 & 0.30 & 0.895 & -2.85 & 3 & 2.075 \\
+\hline
+\end{tabular}
+\end{table}

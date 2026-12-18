@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import gc
 import torch
 import torch.nn as nn
 import numpy as np
@@ -14,9 +15,7 @@ from optimizers import get_optimizer, get_scheduler, WarmupScheduler, get_defaul
 from sparse_utils import SparseMask, GradualPruner, calculate_flops
 from train_utils import train_model, evaluate
 
-
-def set_seed(seed: int):
-    """Set random seed for reproducibility"""
+def set_seed(seed):
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -24,23 +23,11 @@ def set_seed(seed: int):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-
-def run_single_experiment(
-    arch: str,
-    dataset: str,
-    optimizer_name: str,
-    sparsity: float,
-    lr: float,
-    epochs: int = 160,
-    batch_size: int = 128,
-    seed: int = 42,
-    device: str = 'cuda',
-    save_dir: str = './results',
-    sparse_method: str = 'gradual'
-) -> dict:
+def run_single_experiment(arch, dataset, optimizer_name, sparsity, lr, epochs=160, batch_size=128, seed=42, 
+                        device='cuda', save_dir='./results', sparse_method='gradual', data_path='./data'):
     """
-    Run a single training experiment
-    
+    Run a single training experiment by taking all parameters from every python file
+
     Args:
         arch: Model architecture
         dataset: Dataset name
@@ -53,30 +40,28 @@ def run_single_experiment(
         device: Device to use
         save_dir: Directory to save results
         sparse_method: Sparse training method
-    
+        data_path: Where to download / read the dataset
+
     Returns:
         Dictionary with experiment results
     """
     set_seed(seed)
-    
-    # Create experiment name
+
     exp_name = f"{arch}_{dataset}_{optimizer_name}_sparsity{int(sparsity*100)}_lr{lr}_seed{seed}"
     print(f"\n{'='*60}")
     print(f"Running experiment: {exp_name}")
     print(f"{'='*60}")
-    
-    # Get data
+
     num_classes = 10 if dataset == 'cifar10' else 100
     train_loader, test_loader, _ = get_dataloaders(
         dataset=dataset,
+        data_path=data_path,
         batch_size=batch_size,
-        num_workers=4
+        num_workers=4,
     )
     
-    # Create model
     model = get_model(arch, num_classes=num_classes)
     model = model.to(device)
-    
     model_info = get_model_info(model)
     print(f"Model: {arch}, Parameters: {model_info['total_params']:,}")
     
@@ -86,8 +71,9 @@ def run_single_experiment(
     
     if sparsity > 0:
         density = 1.0 - sparsity
-        sparse_mask = SparseMask(model, density=1.0, sparse_init='erk')  # Start dense
+        sparse_mask = SparseMask(model, density=1.0, sparse_init='erk') 
         
+        method_map = {'gradual': 'granet', 'oneshot': 'gmp', 'rigl': 'rigl'}
         pruner = GradualPruner(
             model=model,
             sparse_mask=sparse_mask,
@@ -95,9 +81,9 @@ def run_single_experiment(
             final_density=density,
             prune_rate=0.5,
             begin_epoch=0,
-            end_epoch=int(epochs * 0.75),  # Finish pruning at 75% of training
+            end_epoch=int(epochs * 0.75), 
             update_frequency=100,
-            method=sparse_method
+            method=method_map.get(sparse_method, 'granet')
         )
         print(f"Sparse training enabled: target sparsity = {sparsity*100:.1f}%")
     
@@ -131,7 +117,6 @@ def run_single_experiment(
     
     training_time = (datetime.now() - start_time).total_seconds()
     
-    # Compile results
     experiment_results = {
         'config': {
             'arch': arch,
@@ -152,7 +137,9 @@ def run_single_experiment(
             'final_sparsity': results['final_sparsity'],
             'dense_flops': results['flops']['total_flops'],
             'sparse_flops': results['flops']['sparse_flops'],
+            'block_sparse_flops': results['flops']['block_sparse_flops'],
             'flops_reduction': results['flops']['flops_reduction'],
+            'effective_reduction': results['flops']['effective_reduction'],
             'training_time_seconds': training_time
         },
         'history': results['history']
@@ -168,17 +155,22 @@ def run_single_experiment(
     print(f"Best Accuracy: {results['best_acc']:.2f}%")
     print(f"Final F1 Score: {results['final_test_f1']:.4f}")
     print(f"Final Sparsity: {results['final_sparsity']*100:.1f}%")
-    print(f"FLOPs Reduction: {results['flops']['flops_reduction']*100:.1f}%")
+    print(f"Theoretical FLOPs Reduction: {results['flops']['flops_reduction']*100:.1f}%")
+    print(f"Effective FLOPs Reduction (block-sparse): {results['flops']['effective_reduction']*100:.1f}%")
     print(f"Training Time: {training_time/60:.1f} minutes")
     print(f"Results saved to: {result_path}")
+    
+    # GPU cleanup to prevent crashing mid experiment
+    del model, optimizer, scheduler, base_scheduler, train_loader, test_loader
+    del sparse_mask, pruner, results
+    gc.collect()
+    torch.cuda.empty_cache()
     
     return experiment_results
 
 
 def main():
     args = get_args()
-    
-    # Set device
     device = f'cuda:{args.gpu}' if torch.cuda.is_available() else 'cpu'
     print(f"Using device: {device}")
     
@@ -194,11 +186,11 @@ def main():
         seed=args.seed,
         device=device,
         save_dir=args.save_dir,
-        sparse_method=args.sparse_method
+        sparse_method=args.sparse_method,
+        data_path=args.data_path,
     )
     
     return results
-
 
 if __name__ == '__main__':
     main()

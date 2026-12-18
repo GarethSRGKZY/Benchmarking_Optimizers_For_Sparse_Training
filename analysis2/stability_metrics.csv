@@ -1,0 +1,2 @@
+optimizer,mean_acc,std_acc,mean_smoothness,max_drop,recovery_epochs,pruning_phase_std,finetune_phase_std
+sgd_momentum,94.90722222222222,0.3000334343509003,0.8949091544374552,-2.853888888888889,3,2.0750468925398593,0.41125994600228466

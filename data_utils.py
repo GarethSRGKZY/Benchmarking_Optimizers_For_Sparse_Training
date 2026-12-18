@@ -2,21 +2,12 @@ import torch
 from torch.utils.data import DataLoader
 import torchvision
 import torchvision.transforms as transforms
-from typing import Tuple
 
-
-def get_cifar_transforms(dataset: str = 'cifar10', augment: bool = True):
+def get_cifar_transforms(dataset='cifar10', augment=True):
     """
-    Get transforms for CIFAR datasets
-    
-    Args:
-        dataset: 'cifar10' or 'cifar100'
-        augment: Whether to apply data augmentation for training
-    
-    Returns:
-        train_transform, test_transform
+    To augment CIFAR datasets
     """
-    # Normalization values for CIFAR
+    # Normalization values for CIFAR10
     if dataset == 'cifar10':
         mean = (0.4914, 0.4822, 0.4465)
         std = (0.2470, 0.2435, 0.2616)
@@ -44,22 +35,10 @@ def get_cifar_transforms(dataset: str = 'cifar10', augment: bool = True):
     
     return train_transform, test_transform
 
-
-def get_dataloaders(dataset: str = 'cifar10', data_path: str = './data',
-                    batch_size: int = 128, num_workers: int = 4,
-                    augment: bool = True) -> Tuple[DataLoader, DataLoader, int]:
+def get_dataloaders(dataset='cifar10', data_path='./data', batch_size=128, num_workers=4, augment=True):
     """
-    Get data loaders for CIFAR datasets
-    
-    Args:
-        dataset: 'cifar10' or 'cifar100'
-        data_path: Path to store/load data
-        batch_size: Batch size
-        num_workers: Number of data loading workers
-        augment: Whether to apply data augmentation
-    
-    Returns:
-        train_loader, test_loader, num_classes
+    Obtain training and testing data loaders for CIFAR10/100 datasets to avoid bottlenecks when augmenting the CIFAR dataset.
+    This data would be then stored in a folder that is created (./data).
     """
     train_transform, test_transform = get_cifar_transforms(dataset, augment)
     
@@ -101,9 +80,7 @@ def get_dataloaders(dataset: str = 'cifar10', data_path: str = './data',
     
     return train_loader, test_loader, num_classes
 
-
-def get_dataset_info(dataset: str) -> dict:
-    """Get dataset information"""
+def get_dataset_info(dataset):
     info = {
         'cifar10': {
             'num_classes': 10,
